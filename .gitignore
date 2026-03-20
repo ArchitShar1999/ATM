@@ -1,0 +1,8 @@
+# create .gitignore
+echo "atm.db
+__pycache__/
+*.pyc
+*.pyo
+.env
+venv/
+*.egg-info/" > .gitignore

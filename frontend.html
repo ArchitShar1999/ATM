@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ATM — NexBank</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --green: #00ff88; --dim-green: #00aa55; --dark: #050f0a;
+    --panel: #091510; --border: #0d3320; --text: #00cc66;
+  }
+  body {
+    background: var(--dark); min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Share Tech Mono', monospace; overflow: hidden; position: relative;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.15) 2px, rgba(0,0,0,0.15) 4px);
+    pointer-events: none; z-index: 100;
+  }
+  body::after {
+    content: ''; position: fixed; inset: 0;
+    background-image: linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px);
+    background-size: 40px 40px; pointer-events: none;
+  }
+  .atm {
+    width: 400px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 4px; padding: 28px;
+    box-shadow: 0 0 60px rgba(0,255,136,0.07), inset 0 0 40px rgba(0,0,0,0.5); position: relative;
+  }
+  .atm::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--green), transparent);
+    animation: scanbar 3s ease-in-out infinite;
+  }
+  @keyframes scanbar { 0%,100%{opacity:.3} 50%{opacity:1} }
+  .bank-logo { text-align: center; margin-bottom: 22px; }
+  .bank-name { font-family:'Rajdhani',sans-serif; font-weight:700; font-size:22px; letter-spacing:6px; color:var(--green); text-transform:uppercase; }
+  .bank-sub { font-size:9px; letter-spacing:3px; color:var(--dim-green); margin-top:4px; }
+  .divider { width:100%; height:1px; background:var(--border); margin:16px 0; position:relative; }
+  .divider::after { content:'▲ ▲ ▲'; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:7px; color:var(--dim-green); background:var(--panel); padding:0 8px; letter-spacing:4px; }
+  .screen-title { font-size:11px; letter-spacing:3px; color:var(--dim-green); text-transform:uppercase; margin-bottom:18px; text-align:center; }
+  .field-group { margin-bottom:16px; }
+  label { display:block; font-size:10px; letter-spacing:2px; color:var(--dim-green); margin-bottom:6px; text-transform:uppercase; }
+  input[type=text] {
+    width:100%; background:rgba(0,255,136,0.04); border:1px solid var(--border);
+    border-radius:2px; padding:10px 14px; color:var(--green);
+    font-family:'Share Tech Mono',monospace; font-size:15px; letter-spacing:2px;
+    outline:none; transition:border-color .2s,box-shadow .2s; caret-color:var(--green);
+  }
+  input[type=text]:focus { border-color:var(--green); box-shadow:0 0 12px rgba(0,255,136,0.15); }
+  input::placeholder { color:#1a4d33; letter-spacing:1px; }
+  .pin-dots {
+    display:flex; gap:10px; padding:10px 14px;
+    background:rgba(0,255,136,0.04); border:1px solid var(--border);
+    border-radius:2px; min-height:42px; align-items:center; cursor:text;
+    transition:border-color .2s,box-shadow .2s;
+  }
+  .pin-dots.active { border-color:var(--green); box-shadow:0 0 12px rgba(0,255,136,0.15); }
+  .dot { width:10px; height:10px; border-radius:50%; border:1px solid var(--dim-green); transition:background .1s; }
+  .dot.filled { background:var(--green); box-shadow:0 0 6px var(--green); border-color:var(--green); }
+  .hidden-pin { position:absolute; opacity:0; pointer-events:none; width:0; height:0; }
+  .keypad { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin:16px 0 14px; }
+  .key {
+    background:rgba(0,255,136,0.05); border:1px solid var(--border); border-radius:3px;
+    color:var(--green); font-family:'Share Tech Mono',monospace; font-size:16px;
+    padding:11px; cursor:pointer; transition:all .1s; text-align:center; user-select:none;
+  }
+  .key:hover { background:rgba(0,255,136,0.1); }
+  .key:active,.key.pressed { background:rgba(0,255,136,0.2); border-color:var(--green); box-shadow:0 0 8px rgba(0,255,136,0.2); transform:scale(0.97); }
+  .key.del { font-size:11px; letter-spacing:1px; color:#ff6b6b; border-color:#3d1a1a; }
+  .key.del:hover { background:rgba(255,107,107,0.1); border-color:#ff6b6b; }
+  .key.zero { grid-column:2; }
+  .btn-primary {
+    width:100%; padding:13px; background:transparent; border:1px solid var(--green);
+    border-radius:3px; color:var(--green); font-family:'Rajdhani',sans-serif;
+    font-weight:700; font-size:15px; letter-spacing:5px; text-transform:uppercase;
+    cursor:pointer; transition:all .2s; margin-top:4px;
+  }
+  .btn-primary:hover { background:rgba(0,255,136,0.1); box-shadow:0 0 20px rgba(0,255,136,0.2); }
+  .btn-primary:active { transform:scale(0.99); }
+  .btn-primary.loading { animation:pulse .8s ease-in-out infinite; pointer-events:none; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .message { text-align:center; font-size:11px; letter-spacing:2px; padding:9px; margin-top:12px; border-radius:2px; display:none; }
+  .message.error { display:block; color:#ff6b6b; background:rgba(255,107,107,0.08); border:1px solid rgba(255,107,107,0.3); }
+  .message.success { display:block; color:var(--green); background:rgba(0,255,136,0.08); border:1px solid rgba(0,255,136,0.3); animation:glow .5s ease; }
+  @keyframes glow { 0%{box-shadow:0 0 0 rgba(0,255,136,0)} 50%{box-shadow:0 0 20px rgba(0,255,136,0.3)} 100%{box-shadow:0 0 0 rgba(0,255,136,0)} }
+  .status-bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+  .status-dot { width:6px; height:6px; border-radius:50%; background:var(--green); box-shadow:0 0 6px var(--green); animation:blink 2s ease-in-out infinite; }
+  .status-dot.offline { background:#ff6b6b; box-shadow:0 0 6px #ff6b6b; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+  .status-text { font-size:9px; letter-spacing:2px; color:var(--dim-green); }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .screen { animation:fadeIn .4s ease; }
+
+  /* Dashboard */
+  .dashboard { display:none; }
+  .welcome-row { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px; }
+  .welcome-name { font-family:'Rajdhani',sans-serif; font-size:20px; font-weight:700; color:var(--green); letter-spacing:3px; }
+  .acct-type { font-size:9px; letter-spacing:2px; color:var(--dim-green); margin-top:3px; }
+  .balance-box { background:rgba(0,255,136,0.05); border:1px solid var(--border); border-radius:3px; padding:14px 16px; margin-bottom:14px; }
+  .balance-label { font-size:9px; letter-spacing:3px; color:var(--dim-green); margin-bottom:5px; }
+  .balance-amount { font-size:26px; color:var(--green); letter-spacing:2px; }
+  .action-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
+  .action-btn {
+    background:rgba(0,255,136,0.05); border:1px solid var(--border); border-radius:3px;
+    color:var(--green); font-family:'Share Tech Mono',monospace; font-size:11px;
+    letter-spacing:2px; padding:12px 8px; cursor:pointer; text-align:center;
+    transition:all .2s; text-transform:uppercase;
+  }
+  .action-btn:hover { background:rgba(0,255,136,0.12); border-color:var(--green); }
+  .action-btn.active { background:rgba(0,255,136,0.15); border-color:var(--green); }
+
+  /* Transaction panel */
+  .panel { display:none; margin-top:4px; animation:fadeIn .3s ease; }
+  .panel.open { display:block; }
+  .panel-input { display:flex; gap:8px; margin-bottom:10px; }
+  .panel-input input { flex:1; }
+  .txn-list { max-height:180px; overflow-y:auto; }
+  .txn-list::-webkit-scrollbar { width:4px; }
+  .txn-list::-webkit-scrollbar-track { background:transparent; }
+  .txn-list::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+  .txn-item { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-bottom:1px solid rgba(13,51,32,0.6); font-size:11px; }
+  .txn-item:last-child { border-bottom:none; }
+  .txn-desc { color:var(--dim-green); }
+  .txn-date { color:#0d5535; font-size:9px; margin-top:2px; }
+  .txn-amt { font-size:13px; }
+  .txn-amt.credit { color:var(--green); }
+  .txn-amt.debit { color:#ff6b6b; }
+  .empty-txn { text-align:center; color:#0d5535; font-size:11px; letter-spacing:2px; padding:20px 0; }
+
+  .btn-logout { background:transparent; border:1px solid #3d1a1a; color:#ff6b6b; font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:3px; padding:8px 14px; cursor:pointer; border-radius:2px; transition:all .2s; }
+  .btn-logout:hover { background:rgba(255,107,107,0.08); border-color:#ff6b6b; }
+
+  /* PIN change */
+  .change-pin-fields { display:grid; gap:10px; }
+  .change-pin-fields input { padding:9px 12px; }
+</style>
+</head>
+<body>
+
+<div class="atm">
+  <div class="status-bar">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-text" id="statusText">CONNECTING...</span>
+    </div>
+    <span class="status-text" id="clock"></span>
+  </div>
+
+  <div class="bank-logo">
+    <div class="bank-name">NexBank</div>
+    <div class="bank-sub">AUTOMATED TELLER MACHINE</div>
+  </div>
+  <div class="divider"></div>
+
+  <!-- LOGIN SCREEN -->
+  <div class="screen" id="loginScreen">
+    <div class="screen-title">INSERT CREDENTIALS</div>
+
+    <div class="field-group">
+      <label>Account Number</label>
+      <input type="text" id="accountInput" placeholder="_ _ _ _ _ _ _ _" maxlength="12" autocomplete="off">
+    </div>
+
+    <div class="field-group">
+      <label>PIN <span style="color:#1a4d33;font-size:9px;letter-spacing:1px">(use keypad)</span></label>
+      <div class="pin-dots" id="pinDisplay">
+        <span class="dot" id="d1"></span><span class="dot" id="d2"></span>
+        <span class="dot" id="d3"></span><span class="dot" id="d4"></span>
+      </div>
+      <input type="tel" id="hiddenPin" class="hidden-pin" maxlength="4">
+    </div>
+
+    <div class="keypad">
+      <div class="key" data-key="1">1</div><div class="key" data-key="2">2</div><div class="key" data-key="3">3</div>
+      <div class="key" data-key="4">4</div><div class="key" data-key="5">5</div><div class="key" data-key="6">6</div>
+      <div class="key" data-key="7">7</div><div class="key" data-key="8">8</div><div class="key" data-key="9">9</div>
+      <div class="key del" data-key="del">DEL</div><div class="key zero" data-key="0">0</div><div class="key del" data-key="clr">CLR</div>
+    </div>
+
+    <button class="btn-primary" id="loginBtn" onclick="doLogin()">PROCEED</button>
+    <div class="message" id="loginMsg"></div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="dashboard screen" id="dashboard">
+    <div class="welcome-row">
+      <div>
+        <div class="welcome-name" id="dashName"></div>
+        <div class="acct-type" id="dashType"></div>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">◄ EXIT</button>
+    </div>
+
+    <div class="balance-box">
+      <div class="balance-label">AVAILABLE BALANCE</div>
+      <div class="balance-amount" id="dashBalance">—</div>
+    </div>
+
+    <div class="action-grid">
+      <div class="action-btn" onclick="togglePanel('withdrawPanel', this)">◈ WITHDRAW</div>
+      <div class="action-btn" onclick="togglePanel('depositPanel', this)">◈ DEPOSIT</div>
+      <div class="action-btn" onclick="togglePanel('txnPanel', this)">◈ HISTORY</div>
+      <div class="action-btn" onclick="togglePanel('pinPanel', this)">◈ CHANGE PIN</div>
+    </div>
+
+    <!-- Withdraw -->
+    <div class="panel" id="withdrawPanel">
+      <div class="panel-input">
+        <input type="text" id="withdrawAmt" placeholder="Amount (multiples of ₹100)">
+        <button class="btn-primary" style="width:auto;padding:10px 16px;font-size:12px;letter-spacing:2px;" onclick="doWithdraw()">GO</button>
+      </div>
+      <div class="message" id="withdrawMsg"></div>
+    </div>
+
+    <!-- Deposit -->
+    <div class="panel" id="depositPanel">
+      <div class="panel-input">
+        <input type="text" id="depositAmt" placeholder="Amount to deposit">
+        <button class="btn-primary" style="width:auto;padding:10px 16px;font-size:12px;letter-spacing:2px;" onclick="doDeposit()">GO</button>
+      </div>
+      <div class="message" id="depositMsg"></div>
+    </div>
+
+    <!-- Transactions -->
+    <div class="panel" id="txnPanel">
+      <div class="txn-list" id="txnList"><div class="empty-txn">LOADING...</div></div>
+    </div>
+
+    <!-- Change PIN -->
+    <div class="panel" id="pinPanel">
+      <div class="change-pin-fields">
+        <input type="password" id="oldPin" placeholder="Current PIN" maxlength="4">
+        <input type="password" id="newPin" placeholder="New PIN (4 digits)" maxlength="4">
+        <input type="password" id="confirmPin" placeholder="Confirm New PIN" maxlength="4">
+        <button class="btn-primary" style="margin-top:2px;" onclick="doChangePin()">UPDATE PIN</button>
+      </div>
+      <div class="message" id="pinMsg"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API = "http://localhost:5000/api";
+  let pin = "";
+
+  // ── Clock ──────────────────────────────────────
+  function updateClock() {
+    const now = new Date();
+    document.getElementById("clock").textContent =
+      now.toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit", hour12:false});
+  }
+  updateClock(); setInterval(updateClock, 1000);
+
+  // ── Server status check ────────────────────────
+  async function checkServer() {
+    try {
+      const res = await fetch(`${API}/balance`, {credentials:"include"});
+      document.getElementById("statusDot").className = "status-dot";
+      document.getElementById("statusText").textContent = "ONLINE";
+    } catch {
+      document.getElementById("statusDot").className = "status-dot offline";
+      document.getElementById("statusText").textContent = "SERVER OFFLINE";
+    }
+  }
+  checkServer();
+
+  // ── PIN keypad ─────────────────────────────────
+  document.querySelectorAll(".key").forEach(key => {
+    key.addEventListener("click", function() {
+      const k = this.dataset.key;
+      if (k === "del") pin = pin.slice(0,-1);
+      else if (k === "clr") pin = "";
+      else if (pin.length < 4) pin += k;
+      this.classList.add("pressed");
+      setTimeout(() => this.classList.remove("pressed"), 120);
+      updateDots();
+    });
+  });
+
+  function updateDots() {
+    for (let i=1; i<=4; i++)
+      document.getElementById("d"+i).classList.toggle("filled", i <= pin.length);
+  }
+
+  // ── Show / hide message ────────────────────────
+  function showMsg(id, text, type) {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    el.className = "message " + type;
+  }
+
+  // ── API call helper ────────────────────────────
+  async function api(path, method="GET", body=null) {
+    const opts = {method, credentials:"include", headers:{"Content-Type":"application/json"}};
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(API+path, opts);
+    return res.json();
+  }
+
+  // ── Login ──────────────────────────────────────
+  async function doLogin() {
+    const acct = document.getElementById("accountInput").value.trim();
+    if (!acct) { showMsg("loginMsg","⚠ ENTER ACCOUNT NUMBER","error"); return; }
+    if (pin.length < 4) { showMsg("loginMsg","⚠ PIN INCOMPLETE — 4 DIGITS REQUIRED","error"); return; }
+
+    const btn = document.getElementById("loginBtn");
+    btn.textContent = "PROCESSING..."; btn.classList.add("loading");
+
+    try {
+      const data = await api("/login","POST",{account_number:acct, pin});
+      btn.classList.remove("loading"); btn.textContent = "PROCEED";
+
+      if (!data.success) { showMsg("loginMsg","✕ "+data.message,"error"); shakeAtm(); return; }
+
+      // Switch to dashboard
+      document.getElementById("loginScreen").style.display = "none";
+      document.getElementById("dashboard").style.display = "block";
+      document.getElementById("dashName").textContent = data.data.name;
+      document.getElementById("dashType").textContent = data.data.account_type + " ACCOUNT";
+      await refreshBalance();
+    } catch(e) {
+      btn.classList.remove("loading"); btn.textContent = "PROCEED";
+      showMsg("loginMsg","✕ CANNOT REACH SERVER","error");
+    }
+  }
+
+  // ── Refresh balance ────────────────────────────
+  async function refreshBalance() {
+    const data = await api("/balance");
+    if (data.success) {
+      document.getElementById("dashBalance").textContent =
+        "₹ " + data.data.balance.toLocaleString("en-IN", {minimumFractionDigits:2});
+    }
+  }
+
+  // ── Logout ─────────────────────────────────────
+  async function doLogout() {
+    await api("/logout","POST");
+    document.getElementById("dashboard").style.display = "none";
+    document.getElementById("loginScreen").style.display = "block";
+    document.getElementById("accountInput").value = "";
+    pin = ""; updateDots();
+    closePanels();
+    document.getElementById("loginMsg").className = "message";
+  }
+
+  // ── Toggle panels ──────────────────────────────
+  let activePanel = null;
+  function togglePanel(id, btn) {
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("open"));
+    document.querySelectorAll(".action-btn").forEach(b => b.classList.remove("active"));
+    if (activePanel === id) { activePanel = null; return; }
+    document.getElementById(id).classList.add("open");
+    btn.classList.add("active");
+    activePanel = id;
+    if (id === "txnPanel") loadTransactions();
+  }
+  function closePanels() {
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("open"));
+    document.querySelectorAll(".action-btn").forEach(b => b.classList.remove("active"));
+    activePanel = null;
+  }
+
+  // ── Withdraw ───────────────────────────────────
+  async function doWithdraw() {
+    const amount = document.getElementById("withdrawAmt").value.trim();
+    const data = await api("/withdraw","POST",{amount});
+    if (data.success) {
+      showMsg("withdrawMsg","✔ "+data.message,"success");
+      document.getElementById("withdrawAmt").value = "";
+      document.getElementById("dashBalance").textContent =
+        "₹ " + data.data.new_balance.toLocaleString("en-IN",{minimumFractionDigits:2});
+    } else {
+      showMsg("withdrawMsg","✕ "+data.message,"error");
+    }
+  }
+
+  // ── Deposit ────────────────────────────────────
+  async function doDeposit() {
+    const amount = document.getElementById("depositAmt").value.trim();
+    const data = await api("/deposit","POST",{amount});
+    if (data.success) {
+      showMsg("depositMsg","✔ "+data.message,"success");
+      document.getElementById("depositAmt").value = "";
+      document.getElementById("dashBalance").textContent =
+        "₹ " + data.data.new_balance.toLocaleString("en-IN",{minimumFractionDigits:2});
+    } else {
+      showMsg("depositMsg","✕ "+data.message,"error");
+    }
+  }
+
+  // ── Transaction history ────────────────────────
+  async function loadTransactions() {
+    const data = await api("/transactions?limit=10");
+    const list = document.getElementById("txnList");
+    if (!data.success || !data.data.length) {
+      list.innerHTML = '<div class="empty-txn">NO TRANSACTIONS FOUND</div>'; return;
+    }
+    list.innerHTML = data.data.map(t => `
+      <div class="txn-item">
+        <div>
+          <div class="txn-desc">${t.description}</div>
+          <div class="txn-date">${t.date} ${t.time}</div>
+        </div>
+        <div class="txn-amt ${t.type==='CREDIT'?'credit':'debit'}">
+          ${t.type==='CREDIT'?'+':'-'}₹${t.amount.toLocaleString('en-IN',{minimumFractionDigits:2})}
+        </div>
+      </div>`).join("");
+  }
+
+  // ── Change PIN ─────────────────────────────────
+  async function doChangePin() {
+    const old_pin = document.getElementById("oldPin").value.trim();
+    const new_pin = document.getElementById("newPin").value.trim();
+    const confirm = document.getElementById("confirmPin").value.trim();
+    if (new_pin !== confirm) { showMsg("pinMsg","✕ PINs DO NOT MATCH","error"); return; }
+    const data = await api("/change-pin","POST",{old_pin, new_pin});
+    if (data.success) {
+      showMsg("pinMsg","✔ "+data.message,"success");
+      document.getElementById("oldPin").value = "";
+      document.getElementById("newPin").value = "";
+      document.getElementById("confirmPin").value = "";
+    } else {
+      showMsg("pinMsg","✕ "+data.message,"error");
+    }
+  }
+
+  // ── Shake ──────────────────────────────────────
+  function shakeAtm() {
+    const atm = document.querySelector(".atm");
+    atm.style.animation = "shake 0.4s ease";
+    setTimeout(() => atm.style.animation = "", 400);
+  }
+  const s = document.createElement("style");
+  s.textContent = `@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}`;
+  document.head.appendChild(s);
+
+  // Enter key
+  document.addEventListener("keydown", e => {
+    if (e.key === "Enter" && document.getElementById("loginScreen").style.display !== "none") doLogin();
+  });
+</script>
+</body>
+</html>
